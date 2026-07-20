@@ -1,7 +1,9 @@
 # Deriv Technical Assessment
 
 ## Overview
-_To be filled in once the actual task is defined._
+A payments-analytics judgment exercise. A new payment routing change went live for card transactions in UAE & KSA over the weekend; Finance, Risk & Fraud, and Customer Support each escalated a concern. This repo contains the analytical response pack (`response_pack.md`) prepared for a cross-functional review — incident triage, a prioritised action plan, customer-communication recommendations, and a decision memo — all reasoned from four sample tables (payment attempts, ledger entries, a chargeback watchlist, and support tickets).
+
+**Note:** This is a business-judgment deliverable, not a coding task. The Gemini API setup below was prepared as a working AI tool; the core artifact is the written analysis.
 
 ## Setup
 
@@ -35,6 +37,7 @@ Expected output: `Gemini API is working and ready.`
 
 ## Project Structure
 ```
+├── response_pack.md   # Main deliverable: the analytical response pack
 ├── test_gemini.py     # API connectivity check
 ├── requirements.txt   # Python dependencies
 ├── .env               # API key (gitignored)
@@ -43,9 +46,9 @@ Expected output: `Gemini API is working and ready.`
 ```
 
 ## Approach
-- What I understood the task to be asking: _TBD_
-- Key assumptions made: _TBD_
-- Why I chose this approach over alternatives: _TBD_
+- **Task:** Prepare a practical, stakeholder-ready response pack diagnosing what went wrong after a payments routing change, and recommend concrete actions before a cross-functional review.
+- **Method:** Joined the four sample tables to find corroborated signals — the strongest findings appear across payment attempts, the ledger, the watchlist, AND support tickets simultaneously.
+- **Key read:** The signal concentrates on three customers (C105 double charge, C104 approved-but-unsettled $399, C102 benign retry). Reconciliation is largely intact, and the rising-chargeback fear is more likely operational/self-inflicted than third-party fraud (the flagged stolen-card account never transacted successfully).
 
 ## Key Decisions & Tradeoffs
 - **Python virtual environment:** Used `venv` to isolate dependencies from system Python (required on macOS with Homebrew Python).
