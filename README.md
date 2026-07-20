@@ -1,5 +1,11 @@
 # Deriv Technical Assessment
 
+## Deliverable
+**[View the Response Pack (PDF)](response_pack.pdf)** — the main submission document.
+Also available as [response_pack.md](response_pack.md) for plain-text reading on GitHub.
+
+---
+
 ## Overview
 A payments-analytics judgment exercise. A new payment routing change went live for card transactions in UAE & KSA over the weekend; Finance, Risk & Fraud, and Customer Support each escalated a concern. This repo contains the analytical response pack (`response_pack.md`) prepared for a cross-functional review — incident triage, a prioritised action plan, customer-communication recommendations, and a decision memo — all reasoned from four sample tables (payment attempts, ledger entries, a chargeback watchlist, and support tickets).
 
