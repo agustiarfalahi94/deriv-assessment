@@ -31,13 +31,17 @@ python test_gemini.py
 Expected output: `Gemini API is working and ready.`
 
 ## How to Run
+The deliverable is the written analysis in `response_pack.md`. To generate the print-ready PDF:
 ```bash
-# TBD once task is defined
+python build_pdf.py        # writes response_pack.html
+open response_pack.html    # then Cmd+P -> Save as PDF
 ```
 
 ## Project Structure
 ```
 ├── response_pack.md   # Main deliverable: the analytical response pack
+├── response_pack.html # Print-ready render (generated)
+├── build_pdf.py       # Converts the Markdown to styled HTML for PDF export
 ├── test_gemini.py     # API connectivity check
 ├── requirements.txt   # Python dependencies
 ├── .env               # API key (gitignored)

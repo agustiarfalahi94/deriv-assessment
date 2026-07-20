@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payments Routing Incident — Response Pack</title>
+<style>
+  @page { size: A4; margin: 10mm 11mm; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 8.6pt; line-height: 1.26; color: #1a1a1a; max-width: 100%; margin: 0;
+  }
+  h1 { font-size: 14pt; border-bottom: 2px solid #d5192b; padding-bottom: 3px; margin: 0 0 2px; }
+  h2 { font-size: 10.5pt; color: #d5192b; margin: 11px 0 3px; border-bottom: 1px solid #eee;
+       padding-bottom: 2px; page-break-after: avoid; }
+  table { border-collapse: collapse; width: 100%; margin: 4px 0; font-size: 7.6pt;
+          page-break-inside: avoid; }
+  th, td { border: 1px solid #ccc; padding: 2.5px 4px; text-align: left; vertical-align: top; }
+  th { background: #f4f4f6; font-weight: 600; }
+  code { background: #f4f4f6; padding: 0 3px; border-radius: 3px; font-size: 7.6pt; }
+  strong { color: #111; }
+  hr { border: none; border-top: 1px solid #e5e5e5; margin: 8px 0; }
+  em { color: #555; }
+  p { margin: 3px 0; }
+  ul { margin: 3px 0; padding-left: 16px; }
+  li { margin: 1.5px 0; }
+</style>
+</head>
+<body>
+<h1>Payments Routing Incident — Response Pack</h1>
+<p><strong>Prepared for:</strong> Head of Data Analytics
+<strong>By:</strong> [Your name], Data Analytics
+<strong>Date:</strong> Monday, 27 June 2026 window · drafted 09:00, for 13:00 cross-functional review</p>
+<hr />
+<h2>Reference: Verified Data Facts</h2>
+<p><em>(Objective cross-table findings — the evidence base for every section below. Not part of the submitted narrative; working reference.)</em></p>
+<p><strong>Scope of the change:</strong> New routing logic went live for <strong>card payments in UAE &amp; KSA only</strong>. In the sample, <code>route_version = new</code> covers 10 of 12 attempts; only PA001 and PA012 are on <code>old</code>.</p>
+<p><strong>Three customers carry all the signal (corroborated across ≥2 tables):</strong></p>
+<table>
+<thead>
+<tr>
+<th>Customer</th>
+<th>Attempt evidence</th>
+<th>Ledger</th>
+<th>Watchlist</th>
+<th>Ticket</th>
+<th>Read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>C105</strong></td>
+<td>PA006 (11:41) + PA007 (11:44) — same plan (monthly_basic $29), same device D9005, <strong>3 min apart</strong>, both <code>approved</code>, both <code>new</code> route</td>
+<td>L005 <strong>settled</strong> + L006 <strong>settled</strong> → charged twice</td>
+<td><code>duplicate_payment_pattern</code>, medium</td>
+<td>T001 "charged twice within minutes on same device"</td>
+<td><strong>Real double charge</strong></td>
+</tr>
+<tr>
+<td><strong>C104</strong></td>
+<td>PA005 (10:22) annual_premium <strong>$399</strong> (largest ticket), <code>approved</code>, <code>new</code> route, device D9004</td>
+<td>L004 <strong>pending</strong> — not settled</td>
+<td><code>prior_chargeback</code>, <strong>HIGH</strong></td>
+<td>T002 "approved but order not confirmed"</td>
+<td><strong>Approved but unsettled + high chargeback risk</strong></td>
+</tr>
+<tr>
+<td><strong>C102</strong></td>
+<td>PA002 (09:35) <code>declined</code> do_not_honor → PA004 (10:09) <code>approved</code>, both monthly_basic $29, <code>new</code> route</td>
+<td>only L003 (PA004) settled; declined attempt correctly has no posting</td>
+<td>—</td>
+<td>T003 "first failed, second succeeded, will both settle?"</td>
+<td><strong>Benign retry — correct behavior, just needs reassurance</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Two facts that shape the diagnosis:</strong>
+1. <strong>Reconciliation is largely intact</strong> — every <code>approved</code> attempt has a matching ledger entry. The <em>only</em> settlement gap is C104's single <strong>pending $399</strong>. So this is not mass reconciliation breakage; it's targeted.
+2. <strong>C111</strong> (watchlist: <code>stolen_card_report</code>, HIGH) has <strong>no successful attempt</strong> in the window → supports arguing the "rising chargebacks" are <strong>operational/self-inflicted</strong> (double charges + stuck settlements), <strong>not third-party fraud</strong>.</p>
+<hr />
+<h2>1. Incident Triage Summary</h2>
+<p>Two issues stand out this weekend. Both surfaced only after the new card routing went live in UAE &amp; KSA, and both are corroborated across multiple systems (payments, ledger, watchlist, support) rather than resting on a single data point.</p>
+<p><strong>Issue A — Customers are being charged twice on the new route.</strong>
+Customer C105 has two separate approved payments for the <em>same plan</em>, on the <em>same device</em>, <strong>three minutes apart</strong> (11:41 and 11:44), and <strong>both settled</strong> in the ledger. This is not a display glitch — money moved twice. It is independently confirmed by the Risk watchlist (<code>duplicate_payment_pattern</code>) and a support ticket ("charged twice within minutes on same device").
+- <strong>Type:</strong> <strong>Both</strong> — a real business problem (a customer was genuinely double-charged), most likely <em>caused by</em> the new routing logic retrying an attempt and creating a second successful charge.
+- <strong>Confidence:</strong> <strong>High.</strong> Three independent systems tell the same story, and the timing/device pattern points to an automated retry rather than the customer trying twice.
+- <strong>Check first (next 2 hours):</strong> Query the <em>full</em> weekend population (not just the sample) for any customer with two or more settled payments for the same plan within a short window on the new route. This tells us whether C105 is isolated or the tip of a pattern — and sizes the refund/chargeback exposure.</p>
+<p><strong>Issue B — A high-value approved payment is stuck unsettled on a high-risk customer.</strong>
+Customer C104's $399 annual payment (the largest ticket in the window) shows as <em>approved</em> on the payment side but sits <strong>pending</strong> in the ledger, and the customer has already raised a ticket that their "order was not confirmed." This customer is also flagged HIGH risk with a <em>prior chargeback</em>.
+- <strong>Type:</strong> <strong>Both</strong> — a data/reconciliation problem (approved but not settled, so revenue and order status disagree) <em>and</em> a real business risk (our biggest single payment, on a customer with a history of disputing).
+- <strong>Confidence:</strong> <strong>Medium-high.</strong> The pending status could still be a genuinely in-flight settlement, but combined with the "order not confirmed" ticket and the prior-chargeback flag, it is too risky to assume it will resolve itself.
+- <strong>Check first (next 2 hours):</strong> Confirm whether L004 is genuinely mid-settlement or truly stuck, and scan for any <em>other</em> approved-but-unsettled entries in the weekend window so Finance knows the true gap between approved and settled revenue.</p>
+<p><em>Note for the room:</em> the "rising chargebacks" concern is more likely <strong>operational and self-inflicted</strong> (double charges and stuck settlements generating disputes) than third-party fraud — the one stolen-card account on the watchlist (C111) has <strong>no successful payment</strong> in this window at all.</p>
+<hr />
+<h2>2. Prioritised Action Plan</h2>
+<p>Priority logic: <strong>fix the root cause first.</strong> If we only treat the customers already affected, the new route keeps producing fresh victims until the underlying defect is stopped. So Product leads, containment and customer care follow immediately behind, and Finance/Risk quantify and classify in parallel.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Owner/Team</th>
+<th>Action</th>
+<th>Why it matters now</th>
+<th>Evidence from data</th>
+<th>Expected outcome by EOD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>Product / Payments</strong></td>
+<td>Investigate and contain the new card-routing logic in UAE/KSA — specifically whether a retry can create a <em>second successful</em> charge. Add a duplicate-charge guard or pause the retry path pending root cause.</td>
+<td>Until the mechanism is stopped, every new card payment on the route is at risk of double-charging. This is the source of the problem, not a symptom.</td>
+<td>C105: two approved + settled payments, same plan, same device (D9005), 3 min apart, both on <code>new</code> route (PA006/PA007 → L005/L006).</td>
+<td>Root cause identified; a guardrail or targeted pause in place so no <em>new</em> double charges can occur.</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Customer Support</strong></td>
+<td>Proactive outreach today to the affected customers: refund/resolve C105's duplicate, reassure C104 on the pending $399, and reassure C102 that only one charge went through.</td>
+<td>These customers are already contacting us and are the most likely to escalate to chargebacks if we stay silent.</td>
+<td>Tickets T001 (C105 duplicate), T002 (C104 pending), T003 (C102 retry confusion).</td>
+<td>All three contacted; chargebacks and public complaints pre-empted before they're filed.</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Finance</strong></td>
+<td>Reconcile approved-vs-settled for the full weekend window; resolve C104's pending $399 (L004) and confirm no other approved payments are stuck unsettled.</td>
+<td>Finance's "approved deposits look low" concern is really a settlement-visibility gap. We need the true approved-vs-settled number before the review.</td>
+<td>Every approved attempt has a ledger entry <em>except</em> the visibility gap on L004 (pending $399); all others settled.</td>
+<td>A clean approved-vs-settled reconciliation for the window; the settlement gap quantified and, where possible, cleared.</td>
+</tr>
+<tr>
+<td>4</td>
+<td><strong>Risk &amp; Fraud</strong></td>
+<td>Classify the chargeback trend: confirm whether it is genuine third-party fraud or operational duplicates/stuck settlements caused by the routing change.</td>
+<td>Risk is unsure if this is fraud or a tracking issue. Mislabelling it as fraud would trigger the wrong (heavier) controls and hurt good customers.</td>
+<td>Watchlist hits (C104 prior_chargeback, C105 duplicate_pattern) map to <em>operational</em> issues; the one stolen-card account (C111) has <strong>no successful payment</strong>.</td>
+<td>A clear verdict — "operational, not fraud" — with the specific customers/patterns behind the trend.</td>
+</tr>
+<tr>
+<td>5</td>
+<td><strong>Data Analytics (me)</strong></td>
+<td>Run a full-population dedup + reconciliation query across payment_attempts ↔ ledger for the weekend: (a) same customer/plan settled more than once in a short window, (b) approved-but-unsettled.</td>
+<td>The sample shows both patterns on 3 customers, but the review needs the true count and dollar exposure across all traffic, not just examples.</td>
+<td>Both patterns confirmed in sample (C105 duplicates; C104 unsettled) — extend to the full window.</td>
+<td>A decision-ready number by 13:00: how many customers and how much revenue are affected by each pattern.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>3. Customer Communication Recommendation</h2>
+<p>Three customers should be reviewed for proactive contact today. Two need action now; the third looks alarming but is actually fine, and the right move is calm reassurance — not treating it as an incident.</p>
+<p><strong>Customer C105 — contact now (highest priority)</strong>
+- <strong>Plain-language issue:</strong> They were genuinely charged twice for the same plan within three minutes on the same device, and both charges went through.
+- <strong>Safest handling:</strong> Reach out proactively, apologize, confirm we've spotted the duplicate, and refund the second charge without making them chase it. Do not wait for them to prove it.
+- <strong>Risk if nothing today:</strong> They are already flagged for a duplicate-payment pattern and have logged a ticket — a chargeback and a public complaint are the likely next steps, which cost far more than the $29 refund.</p>
+<p><strong>Customer C104 — contact now</strong>
+- <strong>Plain-language issue:</strong> Their $399 annual payment was approved, but the order was never confirmed on our side, so from their view they've paid and received nothing.
+- <strong>Safest handling:</strong> Tell them we can see the payment and the order is being processed, give a clear timeline, and internally prioritise clearing the stuck settlement. Avoid promising a refund until Finance confirms the settlement state.
+- <strong>Risk if nothing today:</strong> This is our largest single payment <em>and</em> a customer with a prior chargeback. Silence on a $399 "paid but nothing happened" is the classic trigger for a dispute we would almost certainly lose.</p>
+<p><strong>Customer C102 — wait / light reassurance only</strong>
+- <strong>Plain-language issue:</strong> Their first attempt was declined and the second succeeded. They are worried they'll be charged twice — but only the successful payment settled; the declined one never posted.
+- <strong>Safest handling:</strong> A short, reassuring reply confirming only one charge ($29) went through and the failed attempt will not settle. No refund, no escalation.
+- <strong>Risk if nothing today:</strong> Low. The only real risk is that unmanaged confusion leads them to raise an unnecessary chargeback — a brief message removes that entirely.</p>
+<p><em>Why these three (and why C102 over an invoice request like C108):</em> C105 and C104 are where real money and real dispute risk sit. C102 is included deliberately to show the difference between a genuine double-charge and a normal retry — treating them the same would waste effort and needlessly alarm a customer who was handled correctly.</p>
+<hr />
+<h2>4. Review Meeting Memo (for 13:00)</h2>
+<p><strong>What we think happened.</strong> The new card-routing change in UAE &amp; KSA introduced two related problems. First, a retry in the new logic can create a <em>second successful charge</em> — one customer (C105) was demonstrably charged twice for the same plan, three minutes apart, both settled. Second, some approved payments are not settling cleanly — a $399 payment (C104) is approved but stuck pending, so revenue and order status disagree. The "rising chargebacks" that Risk flagged are best explained as <strong>operational fallout from these two issues, not third-party fraud</strong> — the one stolen-card account on the watchlist never transacted successfully this weekend.</p>
+<p><strong>What is still uncertain.</strong> We have confirmed the patterns on a small sample. We do <em>not</em> yet know how many customers are affected across the full weekend population, or the total revenue exposure — the reconciliation/dedup query (Action 5) will answer this before or shortly after this meeting. We also don't yet know whether C104's pending settlement is genuinely stuck or simply slow.</p>
+<p><strong>Main business risk in the next 24 hours.</strong> Avoidable chargebacks from double-charged and "paid-but-nothing-happened" customers — several of whom are already on the Risk watchlist or have logged tickets — plus reduced confidence in weekend revenue numbers until settlement is reconciled. These are reputational and financial costs we can largely prevent by acting today.</p>
+<p><strong>Decision we want stakeholders to make today.</strong> <strong>Keep the new route live, but ship a duplicate-charge guardrail today and reconvene at end of day</strong> with the full-population numbers before deciding on any rollback. This stops new harm immediately without over-reacting to a small sample: the evidence clearly shows a defect worth containing, but not yet enough scale to justify a full rollback and its own operational disruption. If the EOD numbers show the pattern is widespread, we escalate to a partial or full rollback then.</p>
+<hr />
+<h2>5. Monitoring Recommendation <em>(should-attempt)</em></h2>
+<p>Three operational alerts that would have surfaced this incident within minutes instead of over a weekend.</p>
+<ol>
+<li>
+<p><strong>Duplicate Successful Charge alert</strong>
+   - <strong>Trigger:</strong> The same customer (or device) has <strong>more than one settled payment for the same plan within a short window</strong> (e.g. 15 minutes).
+   - <strong>Owner:</strong> Payments Operations, with a copy to Risk &amp; Fraud.
+   - <strong>Why it would have helped:</strong> This is exactly the C105 pattern — it would have fired at 11:44 and flagged the double charge before the customer had to.</p>
+</li>
+<li>
+<p><strong>Approved-but-Unsettled aging alert</strong>
+   - <strong>Trigger:</strong> A payment marked <strong>approved</strong> has <strong>no matching settled ledger entry after N minutes</strong> (excluding legitimately pending flows).
+   - <strong>Owner:</strong> Finance, with a copy to Customer Support for high-value items.
+   - <strong>Why it would have helped:</strong> C104's $399 would have aged past threshold and been caught proactively, protecting both revenue visibility and a high-risk customer relationship.</p>
+</li>
+<li>
+<p><strong>Approval / settlement rate by route_version</strong>
+   - <strong>Trigger:</strong> A drop in approval or settlement rate for <code>new</code> route versus <code>old</code>, segmented by country and payment method.
+   - <strong>Owner:</strong> Product/Payments and Data Analytics.
+   - <strong>Why it would have helped:</strong> It turns "Finance thinks deposits look low" into a measured, attributable signal — and would flag any routing regression at the population level, not one ticket at a time.</p>
+</li>
+</ol>
+<hr />
+<h2>6. Assumptions &amp; Limitations <em>(should-attempt)</em></h2>
+<p>The conclusions above rest on a small sample. The most important gaps, and how each could change the recommendation:</p>
+<ul>
+<li><strong>Full population size and rates are unknown.</strong> We reasoned from 12 attempts. If the full weekend data shows double charges are widespread, Option B (keep live + guardrail) should escalate to a partial or full rollback immediately.</li>
+<li><strong>No defined "normal" settlement time.</strong> We treated C104's pending status as concerning, but without a settlement SLA it <em>could</em> be routine. If pending-for-minutes is normal, C104 becomes a communication task rather than a reconciliation failure.</li>
+<li><strong>No renewal / intentional-retry flag.</strong> We assumed C105's two charges are an error. If there were a legitimate documented renewal or manual retry, the "duplicate" reframes as expected behavior — but the same-device, 3-minute timing and the matching watchlist/ticket make this unlikely.</li>
+<li><strong>Only two old-route rows.</strong> We can't cleanly baseline new-route performance against old, so approval-rate comparisons are directional, not conclusive.</li>
+<li><strong>No dispute/chargeback outcomes yet.</strong> We're predicting chargeback risk, not observing it. If early disputes are already landing, the urgency (and the case for rollback) rises sharply.</li>
+</ul>
+<hr />
+<h2>7. Route Rollout Recommendation <em>(stretch)</em></h2>
+<p><strong>Recommendation: Partial rollback / contain — keep the new route live but disable or guard the retry path for card in UAE/KSA today, and decide on a fuller rollback at end of day once the population numbers are in.</strong></p>
+<ul>
+<li><strong>The defect is real and customer-harming.</strong> C105 was double-charged and both charges settled — this is money wrongly taken, not a cosmetic issue, so doing nothing is not an option.</li>
+<li><strong>But the evidence is not yet at rollback scale.</strong> We have confirmed the pattern on a handful of customers in a 12-row sample; a full rollback is itself disruptive and shouldn't be triggered before we know the true blast radius.</li>
+<li><strong>The harm is concentrated in one path.</strong> The double charges trace to the retry behavior on the new route, so we can neutralise most of the risk by guarding that specific path rather than reverting everything.</li>
+<li><strong>Approval performance otherwise looks healthy.</strong> 10 of 12 attempts approved, and the two declines are issuer-side (<code>do_not_honor</code>, <code>insufficient_funds</code>), not routing failures — a full rollback would sacrifice a working improvement to fix a narrow defect.</li>
+<li><strong>It's not a fraud problem.</strong> The one stolen-card watchlist account never transacted; treating this as fraud and reverting on those grounds would be the wrong diagnosis.</li>
+<li><strong>Reversibility favors containment.</strong> A guardrail can ship today and be lifted quickly; a full rollback-and-reinstate cycle is slower and riskier to sequence under time pressure.</li>
+<li><strong>Stakeholder impact is balanced.</strong> Finance gets settlement visibility restored, Risk gets the operational (not fraud) verdict, Support gets no <em>new</em> affected customers, and Product keeps the routing improvement while fixing the flaw.</li>
+<li><strong>Clear escalation trigger.</strong> If the EOD full-population query shows the duplicate or unsettled patterns are widespread, escalate to a full rollback immediately — the decision stays evidence-driven, not sentiment-driven.</li>
+</ul>
+</body>
+</html>
