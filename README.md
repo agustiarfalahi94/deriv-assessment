@@ -61,8 +61,10 @@ open response_pack.html    # then Cmd+P -> Save as PDF
 - **Credentials via .env + python-dotenv:** Keeps the API key out of version control while remaining accessible to all scripts.
 
 ## What I'd Do With More Time
-_To be filled in after solution is complete._
+- Run the full-population reconciliation query to size how many customers and how much revenue were affected beyond the 3-customer sample
+- Build the three monitoring alerts proposed in Section 5 as actual SQL/BI definitions ready to deploy
+- Validate the "pending" settlement SLA to confirm whether C104's stuck $399 is truly abnormal or just slow
+- Produce a route_version approval-rate comparison (new vs old) on the full weekend dataset to sharpen the rollout recommendation
 
 ## AI Tools Used
-- Claude Code (Anthropic) for implementation assistance — I directed the approach, decisions, and verified all outputs.
-- Gemini API (`gemini-3.5-flash`) as the LLM backend for the actual solution.
+- Claude Code (Anthropic) — used to structure the document, pressure-test reasoning, and draft the written sections. All judgment calls (the two top issues, priority ordering, customer selection, rollback stance) were directed and decided by me.
